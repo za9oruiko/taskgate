@@ -146,6 +146,24 @@ def test_gives_up_and_says_so(world):
     assert world.refunded() == 0
 
 
+def test_broken_call_does_not_hold_up_the_others(world):
+    """Forty calls that crash the recovery loop stand in front of one good refund."""
+    world.task(orders=[1002])
+    world.gate_db.execute(
+        "INSERT INTO calls (task_id, agent, tool, is_write, args, args_hash, amount_cents, state, policy,"
+        " lease_until, created_at) SELECT id, agent, 'refund_create', true, CASE WHEN n < 41 THEN '{}'::jsonb ELSE"
+        " jsonb_build_object('order_id', 1002, 'amount_cents', 100, 'reason', 'Good') END, n, 100, 'running', 'x',"
+        " now(), now() + n * interval '1 ms' FROM tasks, generate_series(1, 41) n"
+    )
+    wait_for(lambda: world.refunded() == 100, "The good refund", 10)
+
+
+def test_unprintable_tool_name(world):
+    """A name that PostgreSQL cannot store is refused like any other, and leaves a log entry."""
+    assert world.call(world.task(), "order\0_get")["reasons"] == ["unknown_tool"]
+    assert world.row("SELECT count(*) FROM audit WHERE entry::json->>'kind' = 'refused'")[0] == 1
+
+
 class Nonsense(http.server.BaseHTTPRequestHandler):
     answer = b""
 

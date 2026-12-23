@@ -59,7 +59,7 @@ class Gate:
         try:
             task = await self._task(agent, handle)
         except Refused as error:
-            await self._note("refused", agent, None, None, {"tool": name[:64], "reasons": error.codes})
+            await self._note("refused", agent, None, None, {"tool": printable(name), "reasons": error.codes})
             return Outcome("denied", reasons=error.codes)
         tool = TOOLS.get(name)
         try:
@@ -104,7 +104,7 @@ class Gate:
                 )  # fmt: skip
                 if known:
                     return known, True
-            verdict, reasons = await self._ask(db, task, tool, args, facts, approved=False)
+            verdict, reasons = await self._ask(db, task, tool, args, facts)
             state = {"allow": "running", "review": "waiting", "deny": "denied"}[verdict]
             call = await one(
                 db,
@@ -124,21 +124,23 @@ class Gate:
             })  # fmt: skip
         return call, False
 
-    async def _ask(self, db, task: dict, tool: Tool, args: dict, facts: dict, approved: bool):
+    async def _ask(self, db, task: dict, tool: Tool, args: dict, facts: dict, approving: UUID | None = None):
+        # A refund counts on the day it was decided. One that was asked for before midnight and
+        # approved after it belongs to the new day.
         usage = await one(
             db,
             "WITH mine AS (SELECT *, state IN ('waiting', 'running', 'done', 'unknown') AS counts"
-            "  FROM calls WHERE agent = %s AND (task_id = %s OR created_at > now() - interval '1 day'))"
+            "  , coalesce(decided_at, created_at) AS decided FROM calls WHERE agent = %s AND id IS DISTINCT FROM %s"
+            "  AND (task_id = %s OR coalesce(decided_at, created_at) >= date_trunc('day', now())"
+            "   OR created_at > now() - interval '1 minute'))"
             " SELECT count(*) FILTER (WHERE created_at > now() - interval '1 minute') AS calls_last_minute,"
-            " coalesce(sum(amount_cents) FILTER (WHERE counts AND created_at >= date_trunc('day', now())), 0)"
+            " coalesce(sum(amount_cents) FILTER (WHERE counts AND decided >= date_trunc('day', now())), 0)"
             "  ::bigint AS refund_cents_today,"
             " coalesce(sum(amount_cents) FILTER (WHERE counts AND task_id = %s), 0)::bigint AS refund_cents_in_task,"
             " count(*) FILTER (WHERE task_id = %s AND state = 'waiting') AS waiting_in_task FROM mine",
-            task["agent"], task["id"], task["id"], task["id"],
+            task["agent"], approving, task["id"], task["id"], task["id"],
         )  # fmt: skip
-        if approved:  # The call itself is already part of today's sum
-            usage["refund_cents_today"] -= args.get("amount_cents", 0)
-            usage["refund_cents_in_task"] -= args.get("amount_cents", 0)
+        if approving:  # The approver is not a busy agent
             usage["calls_last_minute"] = 0
         return await self.policy.decide(
             {
@@ -149,7 +151,7 @@ class Gate:
                 "labels": task["labels"],
                 "facts": facts,
                 "usage": usage,
-                "approved": approved,
+                "approved": approving is not None,
             }  # fmt: skip
         )
 
@@ -186,7 +188,9 @@ class Gate:
             if error.counts:
                 task = await one(db, "SELECT * FROM tasks WHERE id = %s FOR UPDATE", task_id)
                 await self._count_denial(db, task)
-            await audit(db, "refused", agent, task_id, None, {"tool": name[:64], "reasons": error.codes})
+            await audit(
+                db, "refused", agent, task_id, None, {"tool": printable(name), "reasons": error.codes}
+            )
 
     async def _status(self, task_id: UUID, call_id: str) -> Outcome:
         async with self.pool.connection() as db:
@@ -249,7 +253,10 @@ class Gate:
         """Finish calls whose process died. Safe with several gateways."""
         done = 0
         while call := await self._claim():
-            await self._run(call)
+            try:
+                await self._run(call)
+            except Exception as error:  # One broken call must not hold up the others
+                log.error("recovery of %s failed: %s", call["id"], type(error).__name__)
             done += 1
         async with self.pool.connection() as db:
             for row in await many(
@@ -364,7 +371,7 @@ class Gate:
             if approve:
                 # Time has passed. The policy looks at today's facts, not at the old ones.
                 await self._lock(db, task["id"])
-                verdict, reasons = await self._ask(db, task, tool, args, facts, approved=True)
+                verdict, reasons = await self._ask(db, task, tool, args, facts, approving=call_id)
                 state, kind = ("denied", "denied") if verdict == "deny" else ("running", "approved")
             call = await one(
                 db,
@@ -382,6 +389,11 @@ class Gate:
     async def _note(self, kind: str, actor: str, task, call, body: dict) -> None:
         async with self.pool.connection() as db:
             await audit(db, kind, actor, task, call, body)
+
+
+def printable(name: str) -> str:
+    """The name of an unknown tool comes from the agent, and PostgreSQL refuses some characters."""
+    return name[:64].encode("ascii", "backslashreplace").decode().replace("\0", "\\0")
 
 
 def check_still_waiting(call: dict) -> None:

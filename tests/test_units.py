@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from taskgate.audit import Broken, check_signature, sign, verify
 from taskgate.errors import Refused
 from taskgate.identity import Identity
-from taskgate.tools import TOOLS, check_arguments, fingerprint, for_log, hide_secrets
+from taskgate.tools import TOOLS, check_arguments, fingerprint, for_log, hidden, hide_secrets
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 GOOD = {"iss": "https://id.example", "aud": "gate", "sub": "1", "azp": "agent", "typ": "Bearer"}
@@ -122,6 +122,34 @@ DASHES = "-" * 5  # Written out, these made-up keys would set off the secret sca
 def test_secret_is_removed(secret):
     assert secret not in json.dumps(hide_secrets({"a": [f"before {secret} after"]}))
     assert "before" in str(hide_secrets({"a": [f"before {secret}"]}))
+
+
+# ---- arguments ----
+
+
+@pytest.mark.parametrize(
+    "char", ["\u200b", "\u202e", "\u034f", "\u2028", "\u2800", "\u3164", "\ufe01", "\U000e0101"]
+)
+def test_characters_nobody_sees(char):
+    assert hidden(f"Agreed{char} with boss")
+
+
+@pytest.mark.parametrize(
+    "text", ["Grüße, 40 € zurück", "Обед\n\tв 12", "注文を確認", "Careful \u26a0\ufe0f", "Done ✅"]
+)
+def test_ordinary_text_is_not_hidden(text):
+    assert not hidden(text)
+
+
+def test_selectors_do_not_ride_on_an_emoji():
+    assert hidden("\u26a0\ufe0f\ufe0f") and hidden("a\ufe0f")
+
+
+@pytest.mark.parametrize("number", [100.0, 1e2, True, "100"])
+def test_only_whole_numbers(number):
+    args = {"order_id": 1, "amount_cents": number, "reason": "Test"}
+    with pytest.raises(Refused):
+        check_arguments(TOOLS["refund_create"], args)
 
 
 # ---- the log ----

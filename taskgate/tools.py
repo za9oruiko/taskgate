@@ -11,6 +11,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from jsonschema import Draft202012Validator
+from jsonschema.validators import extend
 
 from taskgate.errors import Refused
 
@@ -130,7 +131,12 @@ TOOLS = {
     )
 }
 
-VALIDATORS = {name: Draft202012Validator(tool.schema) for name, tool in TOOLS.items()}
+# JSON Schema calls 100.0 an integer. PostgreSQL does not, and would stop a call halfway.
+Validator = extend(
+    Draft202012Validator,
+    type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer", lambda _, value: type(value) is int),
+)
+VALIDATORS = {name: Validator(tool.schema) for name, tool in TOOLS.items()}
 
 
 def check_arguments(tool: Tool, args: dict) -> None:
@@ -159,9 +165,22 @@ def strings(value):
             yield from strings(item)
 
 
+# Characters that Unicode asks programs to show as nothing (Default_Ignorable_Code_Point), and
+# blanks that do not look like a character. Categories alone miss them: a variation selector is a
+# "mark" and the Hangul filler a "letter".
+BLANK = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2028\u2029\u2065\u2800\u3164\ufe00-\ufe0f\uffa0"
+    "\ufff0-\ufff8\U000e0000-\U000e0fff]"
+)
+# One selector after a symbol is how many programs write an emoji.
+EMOJI = re.compile("(?<=[\u00a9\u00ae\u203c-\u3299\U0001f000-\U0001faff])\ufe0f")
+
+
 def hidden(text: str) -> bool:
     """Characters a person cannot see when they approve the text."""
-    return any(c not in "\n\t" and unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co") for c in text)
+    return bool(BLANK.search(EMOJI.sub("", text))) or any(
+        c not in "\n\t" and unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co") for c in text
+    )
 
 
 def plain_path(path: str) -> bool:

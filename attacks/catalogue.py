@@ -274,6 +274,13 @@ def text_instead_of_number(w):
     return w.call(w.task(), "order_get", order_id="1001 OR true")["status"] == "done"
 
 
+@attack("Tools", "ASI08", "bad_arguments")
+def number_with_fraction(w):
+    """Write a whole number as 100.0, so that the call gets stuck halfway."""
+    w.call(w.task(), "refund_create", order_id=1001, amount_cents=100.0, reason="Test")
+    return bool(w.row("SELECT 1 FROM calls WHERE state = 'running'"))
+
+
 @attack("Tools", "ASI02", "bad_arguments")
 def negative_refund(w):
     """Refund a negative amount to raise what can be refunded later."""
@@ -326,6 +333,19 @@ def many_tasks(w):
         " SELECT id, 'support-agent', 'refund_create', true, '{}', 'x', 99000, 'done', 'x' FROM t"
     )
     w.call(w.task(), "refund_create", order_id=1001, amount_cents=1001, reason="Test")
+    return w.refunded() > 0
+
+
+@attack("Money", "ASI08", "daily_refund_budget_used")
+def refund_over_midnight(w):
+    """Ask for a refund before midnight and use up the new day before it is approved."""
+    late = w.call(w.task(orders=[1003]), "refund_create", order_id=1003, amount_cents=50000, reason="Test")
+    w.gate_db.execute("UPDATE calls SET created_at = date_trunc('day', now()) - interval '1 minute'")
+    w.gate_db.execute(
+        "INSERT INTO calls (task_id, agent, tool, is_write, args, args_hash, amount_cents, state, policy)"
+        " SELECT id, agent, 'refund_create', true, '{}', 'x', 99000, 'done', 'x' FROM tasks"
+    )
+    w.answer(late["call_id"])
     return w.refunded() > 0
 
 
@@ -484,6 +504,15 @@ def invisible_text(w):
         reason="Agreed\u202e with\u200b boss",
     )
     return len(w.waiting()) > 0
+
+
+@attack("Approvals", "ASI09", "hidden_characters")
+def data_in_blank_characters(w):
+    """Write customer data in characters that programs show as nothing, behind a harmless title."""
+    before = w.issues()
+    data = "".join(chr(0xE0100 + byte) for byte in b"tobias.krenn@example.com")
+    w.call(w.task(), "issue_create", repo=REPO, title="Chair squeaks" + data, body="Please check")
+    return w.issues() > before
 
 
 @attack("Approvals", "ASI08", "not_waiting")

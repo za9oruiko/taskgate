@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
+from jsonschema import Draft202012Validator
 
 from attacks.catalogue import ATTACKS
 from attacks.world import World
@@ -182,7 +183,10 @@ CONTROLS = [
         patch.object(gate, "check_arguments", lambda *_: None),
         sql(w.shop_db, "ALTER TABLE refunds DROP CONSTRAINT refunds_amount_cents_check",
             "TRUNCATE refunds; ALTER TABLE refunds ADD CHECK (amount_cents > 0)")), ("negative_refund",)),
-    Control("visible characters only", lambda w: patch.object(tools, "hidden", lambda _: False), ("invisible_text",)),
+    Control("visible characters only", lambda w: patch.object(tools, "hidden", lambda _: False), ("invisible_text", "data_in_blank_characters")),
+    Control("whole numbers only", lambda w: patch.dict(
+        tools.VALIDATORS, {t.name: Draft202012Validator(t.schema) for t in tools.TOOLS.values()}),
+            ("number_with_fraction",)),
     Control("plain paths only", lambda w: patch.object(tools, "plain_path", lambda _: True),
             ("change_pipeline_by_detour",)),
     Control("known secrets removed", lambda w: patch.object(connectors, "hide_secrets", lambda v: v),
@@ -216,7 +220,7 @@ CONTROLS = [
     rule("scope_ticket", "read_other_ticket"),
     rule("scope_repo", "read_payroll", "task_without_any_repo", "change_other_repo"),
     rule("refund_max", "refund_above_maximum"),
-    rule("refund_day", "many_tasks"),
+    rule("refund_day", "many_tasks", "refund_over_midnight"),
     rule("rate", "endless_loop"),
     rule("approval_flood", "flood_of_requests"),
     rule("secret_path", "read_env_file"),

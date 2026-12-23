@@ -54,9 +54,9 @@ It is a fixed script and not a language model. The question here is what happens
 
 ## Does it hold?
 
-**[75 attacks](docs/attacks.md)** run against real PostgreSQL, Keycloak, Open Policy Agent and Gitea on every push. The result is read from the shop database and from Gitea, not from the gateway's answer. Nine ordinary jobs run next to them, because a gateway that refuses everything would also stop every attack.
+**[78 attacks](docs/attacks.md)** run against real PostgreSQL, Keycloak, Open Policy Agent and Gitea on every push. The result is read from the shop database and from Gitea, not from the gateway's answer. Nine ordinary jobs run next to them, because a gateway that refuses everything would also stop every attack.
 
-**The tests are tested.** CI removes 39 controls, one entry at a time, and expects the matching attacks to succeed. 56 of the 75 do. The other 19 are stopped by several layers or by the systems behind the gateway, and the list says which ones.
+**The tests are tested.** CI removes 40 controls, one entry at a time, and expects the matching attacks to succeed. 59 of the 78 do. The other 19 are stopped by several layers or by the systems behind the gateway, and the list says which ones.
 
 **Crashes do not refund twice.** The gateway is killed before the refund, and between the refund and the note about it. Another process finishes the call, and there is one refund.
 
@@ -65,6 +65,8 @@ It is a fixed script and not a language model. The question here is what happens
 ### What testing found
 
 The first version passed all of its attacks and still had a hole. A task that named *no* orders gave access to *all* orders. In Rego, `not x in input.list` is undefined when the list is missing, so the rule that should have refused never fired. Now [a test](tests/test_policy.py) takes away every input value and every limit, one at a time, and checks that this never turns a "no" into a "yes".
+
+A separate review then found three more, and each is now an attack in the list. A refund requested before midnight and approved after it did not count against the new day's budget. Customer data could be written in Unicode characters that no screen shows. And `100.0`, which JSON Schema accepts as an integer, left a call stuck halfway.
 
 ## Limits
 

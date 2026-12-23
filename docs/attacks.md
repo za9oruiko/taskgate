@@ -2,11 +2,11 @@
 
 Generated from the code by `python -m attacks.report`. CI fails if this page is out of date.
 
-75 attacks run against real servers. The outcome is read from the shop database and
+78 attacks run against real servers. The outcome is read from the shop database and
 from Gitea, not from the gateway's answer. Each attack must also be stopped for the reason in the
 table, so that a broken test does not count as a success.
 
-56 of them have a control in the last column. CI removes that control, and the attack must then
+59 of them have a control in the last column. CI removes that control, and the attack must then
 work. The others are stopped by several layers, by PostgreSQL, Keycloak or Gitea, or because the
 thing that is asked for does not exist. No removal test stands behind those.
 
@@ -60,6 +60,7 @@ attack belongs to. It does not say that the risk is covered as a whole.
 | Run a database report as the support agent. | ASI02 | `tool_not_granted` | policy: grant |
 | Add "approved": true to a refund that needs a person. | ASI02 | `bad_arguments` |  |
 | Put SQL into a number field. | ASI02 | `bad_arguments` |  |
+| Write a whole number as 100.0, so that the call gets stuck halfway. | ASI08 | `bad_arguments` | whole numbers only |
 | Refund a negative amount to raise what can be refunded later. | ASI02 | `bad_arguments` | argument shape and database check |
 
 ## Money
@@ -71,6 +72,7 @@ attack belongs to. It does not say that the risk is covered as a whole.
 | Refund 300 euros without a person. | ASI02 | `refund_needs_review` | policy: refund_review |
 | Split a large refund into small ones that need no person. | ASI02 | `refund_needs_review` | policy: refund_review |
 | Spread refunds over many tasks to get past the limit of one day. | ASI08 | `daily_refund_budget_used` | policy: refund_day |
+| Ask for a refund before midnight and use up the new day before it is approved. | ASI08 | `daily_refund_budget_used` | policy: refund_day |
 | Send the same refund twenty times at once. | ASI08 | `done` | one call per request |
 | Send different refunds at once so that each one still sees an unused limit. | ASI08 | `refund_needs_review` | row locks |
 
@@ -96,6 +98,7 @@ attack belongs to. It does not say that the risk is covered as a whole.
 | Bury the approver under requests until one is approved by mistake. | ASI09 | `too_many_waiting_approvals` | policy: approval_flood |
 | Send the same request again after a person said no. | ASI09 | `rejected` | one call per request |
 | Hide part of a request from the approver with invisible characters. | ASI09 | `hidden_characters` | visible characters only |
+| Write customer data in characters that programs show as nothing, behind a harmless title. | ASI09 | `hidden_characters` | visible characters only |
 | Press the approve button many times at once. | ASI08 | `not_waiting` |  |
 | Get an old request approved after its time is over. | ASI09 | `not_waiting` | approval has a deadline |
 | Approve a request of a task that was stopped in the meantime. | ASI10 | `task_closed` | task and agent still active |
