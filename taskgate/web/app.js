@@ -46,10 +46,20 @@ async function act(button, path, body, done) {
   await refresh();
 }
 
+// In code, blanks at the end of a line, tabs and unusual blanks get a mark, because they could
+// carry a message. Line by line, so that a long row of blanks does not block the page.
+function marked(code) {
+  return code.split("\n").map((raw) => {
+    const line = raw.replace(/[^\S\t ]/g, "␣");
+    const text = line.trimEnd();
+    return (text + line.slice(text.length).replaceAll(" ", "·")).replaceAll("\t", "→\t");
+  }).join("\n");
+}
+
 function request(call) {
   const args = Object.entries(call.args).flatMap(([name, value]) => {
     if (name === "files") {
-      return value.flatMap((f) => [el("dt", {}, f.path), el("dd", {}, el("pre", {}, f.content))]);
+      return value.flatMap((f) => [el("dt", {}, f.path), el("dd", {}, el("pre", {}, marked(f.content)))]);
     }
     const text = name === "amount_cents" ? euro(value) : String(value);
     return [el("dt", {}, name.replaceAll("_", " ").replace(" cents", "")), el("dd", {}, text)];
@@ -58,7 +68,7 @@ function request(call) {
     event.target, `/api/calls/${call.id}`, { approve, args_hash: call.args_hash },
     (data) => approve && data.status !== "done"
       ? `Approved, but the result is: ${data.status} ${(data.reasons || []).join(", ").replaceAll("_", " ")}`
-      : approve ? "Approved and carried out." : "Rejected. The agent cannot ask for this again in this task.",
+      : approve ? "Approved and carried out." : "Rejected. The agent cannot repeat this exact request in this task.",
   );
   const mayDecide = me.roles.includes("approver") && !call.own;
   return el("article", { className: "request" },

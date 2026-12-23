@@ -5,6 +5,8 @@ import re
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
+from attacks.world import ENGINEER
+
 
 @pytest.fixture(scope="module")
 def chromium():
@@ -83,6 +85,17 @@ def test_attacker_text_stays_text(world, sign_in):
     expect(page.get_by_role("article")).to_contain_text("<img src=x onerror=")
     assert page.locator("article img, article script").count() == 0
     assert page.title() == "TaskGate"
+
+
+def test_blanks_in_code_are_marked(world, sign_in):
+    """Tabs and trailing blanks could carry a message, so the approver sees them."""
+    handle = world.task(ENGINEER)
+    world.call(handle, "issue_read", ENGINEER, repo="shop/storefront", number=1)
+    content = "def a():\n    return 1 \t \n\tx\u00a0= 2\n" + " " * 40_000 + "x"
+    files = [{"path": "src/a.py", "content": content}]
+    world.call(handle, "change_propose", ENGINEER, repo="shop/storefront", title="Change", files=files)
+    shown = sign_in("adam").locator("pre").text_content()
+    assert shown.startswith("def a():\n    return 1·→\t·\n→\tx␣= 2\n  ")
 
 
 def test_visitor_without_a_role(world, sign_in):

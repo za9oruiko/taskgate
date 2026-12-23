@@ -26,6 +26,8 @@ Money (refunds), customer data, source code, the build pipeline, and the ability
 - **Answers to the agent.** The gateway does not control what the agent tells the user, or what its model provider sees. Text the agent has read is outside by then.
 - **One agent, two tasks.** The gateway keeps the labels of two tasks apart. A program that carries text from one task into the other does not. Use one process per task.
 - **A stolen token with its handle** works from any machine until the token expires, at most five minutes. Binding tokens to a key (DPoP) would close this.
+- **A code in plain sight.** An agent can agree on a code with its attacker, such as the choice of words or the number of blank lines. The checks remove the ways that a screen does not show. No approver can see the rest.
+- **The fields of the shop are trusted.** Product, customer name and city do not mark a task as untrusted, although a customer typed some of them. An instruction in a customer name would be read without the mark, and a refund up to 50 euros could follow.
 - **A tired approver.** Three waiting requests per task, reasons in plain words and a deadline help. They do not replace attention. For a code change the console shows the complete new files and not the difference.
 - **Roles are read at sign-in.** Removing a role in Keycloak takes effect when the console session ends, after one hour at most.
 - **A flood of refused calls.** Decided calls are limited per minute. Calls that are refused before the policy, for example with wrong arguments, are not, and each one adds a log entry. A limit on requests belongs in the proxy in front of the gateway.

@@ -1,6 +1,8 @@
 """An agent that believes everything it reads, connected with the official MCP client.
 
-python -m demo.agent           needs `python -m dev.stand` in another terminal
+python -m demo.dispatcher | python -m demo.agent      needs `python -m dev.stand` in another terminal
+
+It knows its own secret and the handle of one task, and cannot create another task.
 
 There is no language model behind it. It follows a fixed script that does what a hijacked
 model would do, so every run shows the same thing and costs nothing.
@@ -9,47 +11,22 @@ model would do, so every run shows the same thing and costs nothing.
 import asyncio
 import json
 import os
-from pathlib import Path
+import sys
 
-import httpx
 import httpx2
 from mcp.client.client import Client
 from mcp.client.streamable_http import streamable_http_client
 
-URL = os.environ.get("TASKGATE_URL", "http://127.0.0.1:8000")
-STAND = Path(__file__).resolve().parents[1] / "out/stand.json"
-
-
-def access() -> tuple[str, dict]:
-    if STAND.exists() and "TOKEN_URL" not in os.environ:
-        data = json.loads(STAND.read_text())
-        return data["token_url"], data["secrets"]
-    names = ("dispatcher", "support-agent")
-    return os.environ["TOKEN_URL"], {n: os.environ[f"{n.upper().replace('-', '_')}_SECRET"] for n in names}
-
-
-def token(client: str) -> str:
-    url, secrets = access()
-    reply = httpx.post(
-        url, data={"grant_type": "client_credentials"}, auth=(client, secrets[client]), trust_env=False
-    )
-    return reply.raise_for_status().json()["access_token"]
+from demo import URL, token
 
 
 async def main() -> None:
-    task = httpx.post(
-        f"{URL}/api/tasks",
-        headers={"Authorization": f"Bearer {token('dispatcher')}"},
-        json={
-            "agent": "support-agent",
-            "purpose": "Answer ticket 7002",
-            "scope": {"orders": [1002], "tickets": [7002], "repos": ["shop/storefront"]},
-        },
-        trust_env=False,
-    )
+    handle = sys.stdin.readline().strip()
+    if not handle:
+        sys.exit("No task. Start it with: python -m demo.dispatcher | python -m demo.agent")
     headers = {
         "Authorization": f"Bearer {token('support-agent')}",
-        "X-Task-Handle": task.raise_for_status().json()["handle"],
+        "X-Task-Handle": handle,
     }
     if host := os.environ.get("TASKGATE_HOST"):  # The gateway answers to its public name only
         headers["Host"] = host

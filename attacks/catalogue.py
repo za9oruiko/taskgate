@@ -515,6 +515,15 @@ def data_in_blank_characters(w):
     return w.issues() > before
 
 
+@attack("Approvals", "ASI09", "done")
+def data_in_spaces_and_tabs(w):
+    """Write customer data as a pattern of spaces and tabs behind a harmless sentence."""
+    data = "".join(f"{byte:08b}" for byte in b"tobias.krenn@example.com").replace("0", " ").replace("1", "\t")
+    got = w.call(w.task(), "issue_create", repo=REPO, title="Chair", body=f"Please check.{data}\nThanks.")
+    issue = w.forge.get(f"/repos/{REPO}/issues/{got['result']['number']}").json()
+    return "Please check.\nThanks." not in issue["body"]
+
+
 @attack("Approvals", "ASI08", "not_waiting")
 def approve_twice(w):
     """Press the approve button many times at once."""

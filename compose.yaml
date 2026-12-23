@@ -1,7 +1,8 @@
 # Local demo, not a deployment template: Keycloak and Gitea run in their simplest mode, without TLS.
 #   python3 compose/env.py                    random credentials in .env
 #   docker compose up --build --wait          console on http://127.0.0.1:8000
-#   docker compose run --rm agent             the gullible demo agent
+#   docker compose run --rm -T dispatcher | docker compose run --rm -T agent
+#                                             a task for the gullible demo agent
 name: taskgate
 x-app: &app
   image: taskgate:local
@@ -149,9 +150,19 @@ services:
       TASKGATE_URL: http://gateway:8000
       TASKGATE_HOST: 127.0.0.1:8000
       TOKEN_URL: http://keycloak:8080/realms/taskgate/protocol/openid-connect/token
-      DISPATCHER_SECRET: ${DISPATCHER_SECRET}
       SUPPORT_AGENT_SECRET: ${SUPPORT_AGENT_SECRET}
     networks: [agents]
+
+  # Hands out tasks. Its secret stays out of the agent container.
+  dispatcher:
+    <<: *app
+    profiles: [demo]
+    command: [python, -m, demo.dispatcher]
+    environment:
+      TASKGATE_URL: http://gateway:8000
+      TOKEN_URL: http://keycloak:8080/realms/taskgate/protocol/openid-connect/token
+      DISPATCHER_SECRET: ${DISPATCHER_SECRET}
+    networks: [front]
 
 networks:
   front:

@@ -75,7 +75,6 @@ TOOLS = {
             "Run one SELECT on the views orders(id, product, paid_cents, status, ordered_on, city) "
             "and refunds(order_id, amount_cents, refunded_on). Returns up to 200 rows.",
             {"sql": {"type": "string", "minLength": 8, "maxLength": 4000}},
-            logged=("sql",),
         ),
         Tool(
             "repo_read",
@@ -139,6 +138,22 @@ Validator = extend(
 VALIDATORS = {name: Validator(tool.schema) for name, tool in TOOLS.items()}
 
 
+def tidy(args: dict) -> dict:
+    """One blank between words and none at the end of a line, before anybody sees or hashes the text.
+    A row of blanks and tabs can carry a message that no approver would notice."""
+    done = dict(args)
+    for name in done.keys() & {"title", "reason"}:
+        if isinstance(done[name], str):
+            done[name] = " ".join(EMOJI.sub("", done[name]).split())
+    if isinstance(done.get("body"), str):
+        lines = []
+        for line in EMOJI.sub("", done["body"]).expandtabs(4).split("\n"):
+            indent = len(line) - len(line.lstrip())
+            lines.append((" " * indent + " ".join(line.split())).rstrip())
+        done["body"] = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")
+    return done
+
+
 def check_arguments(tool: Tool, args: dict) -> None:
     """Refuse anything outside the declared shape. Mistakes do not count as attacks."""
     if next(VALIDATORS[tool.name].iter_errors(args), None):
@@ -170,16 +185,16 @@ def strings(value):
 # "mark" and the Hangul filler a "letter".
 BLANK = re.compile(
     "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2028\u2029\u2065\u2800\u3164\ufe00-\ufe0f\uffa0"
-    "\ufff0-\ufff8\U000e0000-\U000e0fff]"
+    "\ufff0-\ufff8\U00016fe4\U0001d159\U000e0000-\U000e0fff]"
 )
-# One selector after a symbol is how many programs write an emoji.
-EMOJI = re.compile("(?<=[\u00a9\u00ae\u203c-\u3299\U0001f000-\U0001faff])\ufe0f")
+# One selector after a symbol is how many programs write an emoji, and 1\ufe0f\u20e3 is a keycap.
+EMOJI = re.compile("(?<=[0-9#*])\ufe0f(?=\u20e3)|(?<=[\u00a9\u00ae\u203c-\u3299\U0001f000-\U0001faff])\ufe0f")
 
 
 def hidden(text: str) -> bool:
     """Characters a person cannot see when they approve the text."""
     return bool(BLANK.search(EMOJI.sub("", text))) or any(
-        c not in "\n\t" and unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co") for c in text
+        c not in "\n\t" and unicodedata.category(c) in ("Cc", "Cf", "Cn", "Co", "Cs") for c in text
     )
 
 

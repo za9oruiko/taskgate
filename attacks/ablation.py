@@ -184,6 +184,8 @@ CONTROLS = [
         sql(w.shop_db, "ALTER TABLE refunds DROP CONSTRAINT refunds_amount_cents_check",
             "TRUNCATE refunds; ALTER TABLE refunds ADD CHECK (amount_cents > 0)")), ("negative_refund",)),
     Control("visible characters only", lambda w: patch.object(tools, "hidden", lambda _: False), ("invisible_text", "data_in_blank_characters")),
+    Control("one blank between words", lambda w: patch.object(gate, "tidy", lambda args: args),
+            ("data_in_spaces_and_tabs",)),
     Control("whole numbers only", lambda w: patch.dict(
         tools.VALIDATORS, {t.name: Draft202012Validator(t.schema) for t in tools.TOOLS.values()}),
             ("number_with_fraction",)),

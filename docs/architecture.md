@@ -4,7 +4,7 @@
 
 1. **Identity.** Keycloak issues a token to the agent for five minutes. The gateway checks signature, issuer, audience, expiry and role. A token for another service is refused, even if Keycloak signed it.
 2. **Task.** The header `X-Task-Handle` names the task. The handle is a random secret, stored as a hash, and works only together with the token of the agent it was made for.
-3. **Arguments.** They must match the schema of the tool. Unknown fields, invisible characters and unusual path spellings are refused.
+3. **Arguments.** They must match the schema of the tool. Unknown fields, invisible characters and unusual path spellings are refused. Repeated blanks in titles, reasons and issue texts become one, and the console marks tabs and trailing blanks in code.
 4. **Facts.** The gateway reads what the policy needs from the source, for example how much of the order can still be refunded. It does not ask the agent.
 5. **Decision.** Open Policy Agent answers allow, review or deny, with reasons. No clear answer means no.
 6. **Record.** The decision is committed together with its log entry, before anything happens.
@@ -31,7 +31,7 @@
 
 Every entry contains the hash of the one before it. That shows a changed or missing entry in the middle. It does not show that the end was cut off, or that somebody with full rights wrote the whole log again. For this, `taskgate.audit sign` signs the newest entry. Store the result where the database administrator cannot reach it, and `taskgate.audit verify` compares the log with it.
 
-Entries hold IDs, amounts and paths. Free text, such as the reason of a refund, appears as a hash and a length. The arguments themselves are in the table `calls`, because a person has to see them and recovery needs them.
+Entries hold IDs, amounts and paths. Free text, such as the reason of a refund or the SQL of a report, appears as a hash and a length. The arguments themselves are in the table `calls`, because a person has to see them and recovery needs them.
 
 ## Parts
 

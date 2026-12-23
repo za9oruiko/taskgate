@@ -21,7 +21,7 @@ from taskgate.config import Settings
 from taskgate.connectors import Company
 from taskgate.errors import Declined, Refused, Unavailable
 from taskgate.policy import Policy
-from taskgate.tools import TOOLS, Tool, check_arguments, fingerprint, for_log
+from taskgate.tools import TOOLS, Tool, check_arguments, fingerprint, for_log, tidy
 from taskgate.tools import hidden as has_hidden
 
 log = logging.getLogger("taskgate")
@@ -59,12 +59,13 @@ class Gate:
         try:
             task = await self._task(agent, handle)
         except Refused as error:
-            await self._note("refused", agent, None, None, {"tool": printable(name), "reasons": error.codes})
+            await self._note("refused", agent, None, None, {"tool": tool_name(name), "reasons": error.codes})
             return Outcome("denied", reasons=error.codes)
         tool = TOOLS.get(name)
         try:
             if tool is None:
                 raise Refused("unknown_tool")
+            args = tidy(args)
             check_arguments(tool, args)
             if name == "call_status":
                 return await self._status(task["id"], args["call_id"])
@@ -189,7 +190,7 @@ class Gate:
                 task = await one(db, "SELECT * FROM tasks WHERE id = %s FOR UPDATE", task_id)
                 await self._count_denial(db, task)
             await audit(
-                db, "refused", agent, task_id, None, {"tool": printable(name), "reasons": error.codes}
+                db, "refused", agent, task_id, None, {"tool": tool_name(name), "reasons": error.codes}
             )
 
     async def _status(self, task_id: UUID, call_id: str) -> Outcome:
@@ -215,7 +216,9 @@ class Gate:
                 result = await self.company.run(call_id, tool.name, call["args"])
         except Declined as error:
             return await self._finish(call, "failed", [str(error)])
-        except (Unavailable, TimeoutError):
+        except Exception as error:  # Also a surprise: the decision is recorded, so the outcome has to be
+            if not isinstance(error, (Unavailable, TimeoutError)):
+                log.error("call %s broke: %s", call_id, type(error).__name__)
             if not tool.write:
                 return await self._finish(call, "failed", ["system_unavailable"])
             # The change may or may not have happened. `recover` asks again with the same ID.
@@ -253,10 +256,7 @@ class Gate:
         """Finish calls whose process died. Safe with several gateways."""
         done = 0
         while call := await self._claim():
-            try:
-                await self._run(call)
-            except Exception as error:  # One broken call must not hold up the others
-                log.error("recovery of %s failed: %s", call["id"], type(error).__name__)
+            await self._run(call)
             done += 1
         async with self.pool.connection() as db:
             for row in await many(
@@ -383,6 +383,7 @@ class Gate:
                 await self._count_denial(db, task)
             await audit(db, kind, user, task["id"], call_id, {
                 "tool": tool.name, "args_hash": args_hash, "reasons": reasons, "facts": facts,
+                "policy": await self.policy.revision() if approve else None,
             })  # fmt: skip
         return await self._run(call) if state == "running" else self._outcome(call)
 
@@ -391,9 +392,9 @@ class Gate:
             await audit(db, kind, actor, task, call, body)
 
 
-def printable(name: str) -> str:
-    """The name of an unknown tool comes from the agent, and PostgreSQL refuses some characters."""
-    return name[:64].encode("ascii", "backslashreplace").decode().replace("\0", "\\0")
+def tool_name(name: str) -> str:
+    """The name of an unknown tool is free text from the agent, so the log keeps a hash of it."""
+    return name if name in TOOLS else f"unknown {fingerprint({'name': name})[:16]}"
 
 
 def check_still_waiting(call: dict) -> None:

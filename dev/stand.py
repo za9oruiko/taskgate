@@ -247,7 +247,10 @@ def main() -> None:
         print(f"\nConsole: {url}\n")
         for name, can in (("olivia", "creates tasks"), ("adam", "approves")):
             print(f"  {name:8} {stand.secrets[name]}   {can}")
-        print("\nSecond terminal: python -m demo.agent\nCtrl+C stops everything.", flush=True)
+        print(
+            "\nSecond terminal: python -m demo.dispatcher | python -m demo.agent\nCtrl+C stops everything.",
+            flush=True,
+        )
         with contextlib.suppress(KeyboardInterrupt):
             while True:
                 time.sleep(3600)

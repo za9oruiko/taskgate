@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from taskgate.audit import Broken, check_signature, sign, verify
 from taskgate.errors import Refused
 from taskgate.identity import Identity
-from taskgate.tools import TOOLS, check_arguments, fingerprint, for_log, hidden, hide_secrets
+from taskgate.tools import TOOLS, check_arguments, fingerprint, for_log, hidden, hide_secrets, tidy
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 GOOD = {"iss": "https://id.example", "aud": "gate", "sub": "1", "azp": "agent", "typ": "Bearer"}
@@ -128,17 +128,48 @@ def test_secret_is_removed(secret):
 
 
 @pytest.mark.parametrize(
-    "char", ["\u200b", "\u202e", "\u034f", "\u2028", "\u2800", "\u3164", "\ufe01", "\U000e0101"]
+    "char",
+    [
+        "\u200b",
+        "\u202e",
+        "\u034f",
+        "\u2028",
+        "\u2800",
+        "\u3164",
+        "\ufe01",
+        "\U000e0101",
+        "\U00016fe4",
+        "\U0001d159",
+        "\u0378",
+    ],
 )
 def test_characters_nobody_sees(char):
     assert hidden(f"Agreed{char} with boss")
 
 
 @pytest.mark.parametrize(
-    "text", ["Grüße, 40 € zurück", "Обед\n\tв 12", "注文を確認", "Careful \u26a0\ufe0f", "Done ✅"]
+    "text",
+    [
+        "Grüße, 40 € zurück",
+        "Обед\n\tв 12",
+        "注文を確認",
+        "Careful \u26a0\ufe0f",
+        "Done ✅",
+        "Step 1\ufe0f\u20e3",
+    ],
 )
 def test_ordinary_text_is_not_hidden(text):
     assert not hidden(text)
+
+
+def test_text_is_tidied():
+    args = {
+        "title": " Two\t \u2003blanks \n",
+        "body": "One  \t two \t\n\n\n\n    code\u2003 x\n\t\n",
+        "repo": "a/b",
+    }
+    assert tidy(args) == {"title": "Two blanks", "body": "One two\n\n    code x", "repo": "a/b"}
+    assert tidy({"title": 5, "body": None, "files": [{"content": " \t"}]})["files"] == [{"content": " \t"}]
 
 
 def test_selectors_do_not_ride_on_an_emoji():

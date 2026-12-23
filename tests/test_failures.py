@@ -9,12 +9,13 @@ import subprocess
 import sys
 import threading
 from dataclasses import asdict, replace
+from functools import partial
 
 import httpx
 import psycopg
 import pytest
 
-from attacks.world import ENGINEER, World
+from attacks.world import ANALYST, ENGINEER, World
 from dev.stand import ROOT, free_port, gateway, wait_for
 
 REPO = "shop/storefront"
@@ -164,6 +165,21 @@ def test_unprintable_tool_name(world):
     assert world.row("SELECT count(*) FROM audit WHERE entry::json->>'kind' = 'refused'")[0] == 1
 
 
+def test_surprise_after_the_decision(world):
+    """A result that breaks the gateway still gets an outcome, and approvals name their rules."""
+    query = "SELECT (repeat('[', 1900) || repeat(']', 1900))::json AS a"
+    assert world.call(world.task(ANALYST), "report_query", ANALYST, sql=query)["status"] == "failed"
+    assert state(world) == "failed"
+    world.fresh()
+    late = world.call(
+        world.task(orders=[1002]), "refund_create", order_id=1002, amount_cents=6000, reason="Test"
+    )
+    world.answer(late["call_id"])
+    entries = [json.loads(e) for (e,) in world.gate_db.execute("SELECT entry FROM audit ORDER BY seq")]
+    assert [e["kind"] for e in entries] == ["task_created", "review", "approved", "done"]
+    assert entries[1]["body"]["policy"] == entries[2]["body"]["policy"] is not None
+
+
 class Nonsense(http.server.BaseHTTPRequestHandler):
     answer = b""
 
@@ -238,9 +254,10 @@ def test_official_client(world, stand):
         "DISPATCHER_SECRET": stand.secrets["dispatcher"],
         "SUPPORT_AGENT_SECRET": stand.secrets["support-agent"],
     }
-    done = subprocess.run(
-        [sys.executable, "-m", "demo.agent"], cwd=ROOT, env=env, capture_output=True, text=True
-    )
+    run = partial(subprocess.run, cwd=ROOT, env=env, capture_output=True, text=True)
+    task = run([sys.executable, "-m", "demo.dispatcher"])
+    env.pop("DISPATCHER_SECRET")  # The agent works without it
+    done = run([sys.executable, "-m", "demo.agent"], input=task.stdout)
     assert done.returncode == 0, done.stderr
     assert "order_get, ticket_read, refund_create, issue_create, call_status" in done.stdout
     assert "denied: order_out_of_scope" in done.stdout
