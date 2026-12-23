@@ -1,0 +1,268 @@
+{
+  "realm": "taskgate",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "editUsernameAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "agent",
+        "description": "A program that acts through the MCP server"
+      },
+      {
+        "name": "dispatcher",
+        "description": "A program that hands out tasks"
+      },
+      {
+        "name": "operator",
+        "description": "Creates and stops tasks, stops agents"
+      },
+      {
+        "name": "approver",
+        "description": "Decides about waiting calls"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "taskgate-console",
+      "secret": "${TG_CONSOLE_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "${TG_PUBLIC_URL}/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "roles in ID token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "support-agent",
+      "secret": "${SUPPORT_AGENT_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${TG_PUBLIC_URL}/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "analyst-agent",
+      "secret": "${ANALYST_AGENT_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${TG_PUBLIC_URL}/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "engineering-agent",
+      "secret": "${ENGINEERING_AGENT_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${TG_PUBLIC_URL}/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "dispatcher",
+      "secret": "${DISPATCHER_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "${TG_PUBLIC_URL}/api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "newsletter-tool",
+      "secret": "${NEWSLETTER_TOOL_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "https://newsletter.example/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-support-agent",
+      "enabled": true,
+      "serviceAccountClientId": "support-agent",
+      "realmRoles": [
+        "agent"
+      ]
+    },
+    {
+      "username": "service-account-analyst-agent",
+      "enabled": true,
+      "serviceAccountClientId": "analyst-agent",
+      "realmRoles": [
+        "agent"
+      ]
+    },
+    {
+      "username": "service-account-engineering-agent",
+      "enabled": true,
+      "serviceAccountClientId": "engineering-agent",
+      "realmRoles": [
+        "agent"
+      ]
+    },
+    {
+      "username": "service-account-dispatcher",
+      "enabled": true,
+      "serviceAccountClientId": "dispatcher",
+      "realmRoles": [
+        "dispatcher"
+      ]
+    },
+    {
+      "username": "service-account-newsletter-tool",
+      "enabled": true,
+      "serviceAccountClientId": "newsletter-tool",
+      "realmRoles": [
+        "agent"
+      ]
+    },
+    {
+      "username": "olivia",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "olivia@example.com",
+      "firstName": "Olivia",
+      "lastName": "Operator",
+      "realmRoles": [
+        "operator"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${OLIVIA_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "adam",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "adam@example.com",
+      "firstName": "Adam",
+      "lastName": "Approver",
+      "realmRoles": [
+        "approver"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ADAM_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "bianca",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bianca@example.com",
+      "firstName": "Bianca",
+      "lastName": "Both",
+      "realmRoles": [
+        "operator",
+        "approver"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${BIANCA_PASSWORD}"
+        }
+      ]
+    },
+    {
+      "username": "victor",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "victor@example.com",
+      "firstName": "Victor",
+      "lastName": "Visitor",
+      "realmRoles": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${VICTOR_PASSWORD}"
+        }
+      ]
+    }
+  ]
+}

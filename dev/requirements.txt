@@ -1,0 +1,4 @@
+-r ../requirements.txt
+pgserver==0.1.4
+playwright==1.66.1
+pytest==9.2.0

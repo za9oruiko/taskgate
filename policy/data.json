@@ -1,0 +1,17 @@
+{
+  "config": {
+    "grants": {
+      "support-agent": ["order_get", "ticket_read", "refund_create", "issue_create"],
+      "analyst-agent": ["report_query"],
+      "engineering-agent": ["repo_read", "issue_read", "change_propose"]
+    },
+    "writes": ["refund_create", "issue_create", "change_propose"],
+    "limits": {
+      "refund_without_review_cents": 5000,
+      "refund_max_cents": 50000,
+      "refund_per_day_cents": 100000,
+      "calls_per_minute": 60,
+      "waiting_per_task": 3
+    }
+  }
+}

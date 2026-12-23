@@ -1,0 +1,9 @@
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+*.pem
+*.key
+out/

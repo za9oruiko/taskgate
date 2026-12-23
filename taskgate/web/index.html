@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaskGate</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <strong class="brand">TaskGate</strong>
+  <span id="who"></span>
+</header>
+<main id="signin" hidden>
+  <h1>Sign in to decide what agents may do</h1>
+  <p>Agents never sign in here. They use the MCP address of this server.</p>
+  <a class="button primary" href="/login">Sign in with Keycloak</a>
+</main>
+<main id="work" hidden>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <section aria-labelledby="h-waiting">
+    <h1 id="h-waiting">Waiting for a decision</h1>
+    <div id="waiting"></div>
+  </section>
+  <section aria-labelledby="h-agents">
+    <h2 id="h-agents">Agents</h2>
+    <ul id="agents"></ul>
+  </section>
+  <section aria-labelledby="h-tasks">
+    <h2 id="h-tasks">Tasks</h2>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="h-tasks">
+      <table>
+        <thead><tr><th>Purpose</th><th>Agent</th><th>May touch</th><th>Has read</th><th>State</th><th></th></tr></thead>
+        <tbody id="tasks"></tbody>
+      </table>
+    </div>
+  </section>
+  <section aria-labelledby="h-log">
+    <h2 id="h-log">Log</h2>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="h-log">
+      <table>
+        <thead><tr><th>No.</th><th>Time</th><th>Who</th><th>What</th><th>Details</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
