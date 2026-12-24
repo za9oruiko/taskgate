@@ -19,17 +19,15 @@ The demo agent gets one task: answer ticket 7002, which is about order 1002. The
 ## How it works
 
 ```mermaid
-flowchart LR
+%%{init: {"flowchart": {"rankSpacing": 25}}}%%
+flowchart TB
     A[AI agent] -->|token + task| G
     subgraph G[TaskGate]
         direction LR
-        I[Who is it?] --> T[Which task?] --> P[Is it allowed?] --> R[Record] --> X[Run]
+        I[Who is it?<br/>Keycloak] --> T[Which<br/>task?] --> P[Is it allowed?<br/>Open Policy Agent] --> H[A person approves<br/>if needed] --> R[Record,<br/>then run]
     end
-    K[Keycloak] -.-> I
-    O[Open Policy Agent] -.-> P
-    H[Person] -.->|approves| R
-    X --> D[(Shop database)]
-    X --> C[Gitea]
+    G --> D[(Shop database)]
+    G --> C[Gitea]
 ```
 
 - **Rights belong to a task, not to an agent.** A task names its orders, tickets and repositories, and it ends after a set time. The agent reaches nothing else.
