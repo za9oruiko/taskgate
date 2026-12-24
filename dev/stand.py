@@ -245,7 +245,7 @@ def main() -> None:
                 file,
             )
         print(f"\nConsole: {url}\n")
-        for name, can in (("olivia", "creates tasks"), ("adam", "approves")):
+        for name, can in (("olivia", "stops tasks and agents"), ("adam", "approves or rejects")):
             print(f"  {name:8} {stand.secrets[name]}   {can}")
         print(
             "\nSecond terminal: python -m demo.dispatcher | python -m demo.agent\nCtrl+C stops everything.",

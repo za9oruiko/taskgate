@@ -111,6 +111,16 @@ def test_sign_out_ends_the_session(world, sign_in):
     assert page.request.get(world.url + "/api/me").status == 401
 
 
+def test_the_next_person_at_the_computer_has_to_sign_in(world, sign_in):
+    page = sign_in("olivia")
+    page.get_by_role("button", name="Sign out").click()
+    page.get_by_role("link", name="Sign in with Keycloak").click()
+    page.get_by_label("Username").fill("adam")
+    page.locator("#password").fill(world.stand.secrets["adam"])
+    page.get_by_role("button", name="Sign In").click()
+    expect(page.get_by_role("banner")).to_contain_text("adam")
+
+
 def test_cookies_are_closed_to_scripts(world, sign_in):
     session = next(c for c in sign_in("adam").context.cookies(world.url) if c["name"] == "taskgate_session")
     assert session["httpOnly"] and session["sameSite"] == "Lax"

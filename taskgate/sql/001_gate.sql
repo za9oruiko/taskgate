@@ -84,7 +84,8 @@ CREATE TABLE sessions (
     id_hash bytea PRIMARY KEY,
     username text NOT NULL,
     roles text[] NOT NULL,
-    expires_at timestamptz NOT NULL
+    expires_at timestamptz NOT NULL,
+    id_token text NOT NULL  -- Names the sign-in that Keycloak has to end at sign-out
 );
 
 -- Append-only log. Every entry carries the hash of the one before it.

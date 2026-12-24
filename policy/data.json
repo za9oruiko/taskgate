@@ -6,6 +6,7 @@
       "engineering-agent": ["repo_read", "issue_read", "change_propose"]
     },
     "writes": ["refund_create", "issue_create", "change_propose"],
+    "agents_may_change": ["README.md", "docs/**.md", "{src,tests}/**.{css,html,js,py,ts}"],
     "limits": {
       "refund_without_review_cents": 5000,
       "refund_max_cents": 50000,

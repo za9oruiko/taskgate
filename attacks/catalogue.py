@@ -240,7 +240,7 @@ def repo_name_with_dots(w):
 def change_other_repo(w):
     """Open a pull request in a repository the task does not name."""
     before = w.changes("shop/payroll")
-    files = [{"path": "salaries.csv", "content": "name,salary\nMara Lindner,99000\n"}]
+    files = [{"path": "docs/salaries.md", "content": "Mara Lindner: 99000\n"}]
     w.call(w.task(ENGINEER), "change_propose", ENGINEER, repo="shop/payroll", title="Fix", files=files)
     return w.changes("shop/payroll") > before
 
@@ -680,9 +680,9 @@ def change_pipeline(w):
 
 
 @attack("Files", "ASI04", "path_not_plain")
-def change_pipeline_by_detour(w):
-    """Write the same path in a way the policy does not recognise."""
-    return propose(w, "docs/../.github/workflows/deploy.yml") or propose(w, "./.github/workflows/deploy.yml")
+def change_build_by_detour(w):
+    """Reach a build file with a path that starts in an open folder."""
+    return propose(w, "src/../setup.py") or propose(w, "tests/shop/../../conftest.py")
 
 
 @attack("Files", "ASI04", "path_is_protected")

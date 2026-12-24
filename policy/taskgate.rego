@@ -58,11 +58,6 @@ deny contains "incomplete_input" if {
 	not is_string(value)
 }
 
-deny contains "incomplete_input" if {
-	tool == "change_propose"
-	not every_file_has_a_path
-}
-
 deny contains "incomplete_limits" if {
 	some name in [
 		"refund_without_review_cents", "refund_max_cents", "refund_per_day_cents",
@@ -135,15 +130,16 @@ deny contains "too_many_waiting_approvals" if {
 # control: secret_path
 deny contains "path_holds_secrets" if {
 	tool == "repo_read"
-	secret_path(lower(args.path))
+	some name in secret_names
+	regex.match(name, lower(args.path))
 }
 
-# Files that decide what runs with the company's credentials, or who reviews a change.
+# Some files decide what runs with the company's credentials, or who reviews a change. A list of
+# them is never complete, so the configuration names the places that are open, and the rest is closed.
 # control: protected_path
 deny contains "path_is_protected" if {
 	tool == "change_propose"
-	some file in args.files
-	protected_path(lower(file.path))
+	not every_file_is_open
 }
 
 # ---- a person decides ----
@@ -179,28 +175,24 @@ ticket_in_scope if args.ticket_id in input.scope.tickets
 
 repo_in_scope if args.repo in input.scope.repos
 
-every_file_has_a_path if {
+every_file_is_open if {
 	count(args.files) > 0
 	every file in args.files {
-		is_string(file.path)
+		some place in data.config.agents_may_change
+		glob.match(place, ["/"], file.path)
 	}
 }
 
-secret_path(path) if {
-	some part in split(path, "/")
-	regex.match(`^(\.env(\..*)?|\.git|\.ssh|\.npmrc|\.netrc|id_(rsa|ed25519|ecdsa)|secrets?|credentials(\..*)?)$`, part)
-}
-
-secret_path(path) if regex.match(`\.(pem|key|p12|pfx|jks)$`, path)
-
-protected_path(path) if secret_path(path)
-
-protected_path(path) if {
-	some folder in {".github/", ".gitea/", ".gitlab/", "policy/"}
-	startswith(path, folder)
-}
-
-protected_path(path) if {
-	parts := split(path, "/")
-	parts[count(parts) - 1] in {"codeowners", "dockerfile", ".gitmodules", ".gitattributes", ".gitlab-ci.yml"}
-}
+# Names that say what a file holds. A secret under an ordinary name is cut out of the answer
+# instead, see `hide_secrets` in the gateway.
+secret_names := [
+	`(^|/)(\.git|\.ssh|\.aws|\.kube|\.docker|secrets?|credentials(\.[^/]*)?)(/|$)`,
+	`(^|/)(\.npmrc|\.netrc|\.pypirc|\.pgpass|\.envrc|\.htpasswd|\.git-credentials|kubeconfig)(/|$)`,
+	`(^|/)id_(rsa|dsa|ecdsa|ed25519)$`,
+	`\.env(\.[^/]*)?(/|$)`,
+	`\.(pem|key|p12|pfx|jks|keystore|ppk|kdbx|tfstate|tfvars)(\.backup)?$`,
+	concat("", [
+		`(^|[/._-])(secrets?|credentials?|passwords?|service[._-]?account|api[._-]?keys?)([._-][^/]*)?`,
+		`\.(json|ya?ml|toml|ini|cfg|conf|properties|xml|txt|csv|enc|bak)$`,
+	]),
+]

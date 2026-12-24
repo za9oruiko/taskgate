@@ -32,5 +32,6 @@ Money (refunds), customer data, source code, the build pipeline, and the ability
 - **Roles are read at sign-in.** Removing a role in Keycloak takes effect when the console session ends, after one hour at most.
 - **A flood of refused calls.** Decided calls are limited per minute. Calls that are refused before the policy, for example with wrong arguments, are not, and each one adds a log entry. A limit on requests belongs in the proxy in front of the gateway.
 - **Secrets in ordinary files** are removed by the shape of well-known credentials. Unusual ones pass.
+- **Code in a pull request may run in CI before anybody has read it.** Build files are closed to agents, but a test is code as well. CI should have no credentials for the branches of agents.
 - **A full takeover of the gateway** opens what its credentials open: refunds up to the paid amount, single orders and tickets, and branches in the repositories. Not the main branch, not the customers table and not old log entries.
 - **Issues are found by their ID among the newest 50.** If a call to open an issue fails without an answer and 50 other issues arrive before the retry, it is opened twice.

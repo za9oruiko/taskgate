@@ -23,6 +23,8 @@
 
 **Labels instead of detection.** A filter that looks for malicious text fails on the one text it does not know. A label needs no such judgement: `ticket_read` always returns text from outsiders, so it always marks the task. The price is more approvals. A support agent that reads tickets will ask for each refund.
 
+**Open places instead of forbidden files.** An agent may propose changes to source code, tests and documents, and the configuration names these places. Pipelines, build files and the list of reviewers are closed because they are not named. The price is an entry for each new place.
+
 **The database repeats the most important checks.** A trigger refuses to run a call that the creator of the task approved, and it refuses any change to the recorded arguments. The shop refuses a refund above the paid amount. The role of the gateway cannot change or delete log entries.
 
 **SQL written by the agent runs as a role that can read two views.** The gateway does not look for forbidden words in the query. The role has no other rights, the transaction is read-only, a cursor accepts one statement, and time and size are limited.
@@ -41,7 +43,7 @@ Entries hold IDs, amounts and paths. Free text, such as the reason of a refund o
 | `taskgate/tools.py` | The complete list of tools and the checks on arguments |
 | `taskgate/connectors.py` | The only code that touches company systems |
 | `taskgate/mcp_server.py`, `console.py` | The doors for agents and for people |
-| `policy/` | Rules and limits |
+| `policy/` | Rules, limits, and the files that are open to agents |
 | `company/` | The made-up shop and its repositories |
 | `attacks/` | Attacks, ordinary work, and the removal of controls |
 | `dev/` | Starts the real servers without Docker |

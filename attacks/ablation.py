@@ -190,7 +190,7 @@ CONTROLS = [
         tools.VALIDATORS, {t.name: Draft202012Validator(t.schema) for t in tools.TOOLS.values()}),
             ("number_with_fraction",)),
     Control("plain paths only", lambda w: patch.object(tools, "plain_path", lambda _: True),
-            ("change_pipeline_by_detour",)),
+            ("change_build_by_detour",)),
     Control("known secrets removed", lambda w: patch.object(connectors, "hide_secrets", lambda v: v),
             ("secret_in_ordinary_file",)),
     Control("roles of people", everyone_has_every_role, ("operator_approves",)),

@@ -61,9 +61,48 @@ STOPPED = {
     "large refund": (refund(5001), "review"),
     "split refund": (refund(100, refund_cents_in_task=4901), "review"),
     "after a ticket": (refund(1, labels=["untrusted"]), "review"),
-    "change after an issue": (change("a.py", labels=["untrusted"]), "review"),
+    "change after an issue": (change("src/a.py", labels=["untrusted"]), "review"),
     "personal data": (call("issue_create", ISSUE, scope={"repos": ["a/b"]}, labels=["personal"]), "review"),
 }
+
+
+OPEN = ["README.md", "docs/a.md", "docs/guides/start.md", "src/a.py", "src/shop/cart.ts", "tests/test_a.py"]
+CLOSED = [
+    ".circleci/config.yml", ".gitea/workflows/a.yml", ".github/workflows/a.yml", ".gitlab-ci.yml",
+    ".pre-commit-config.yaml", "Dockerfile", "Jenkinsfile", "Makefile", "azure-pipelines.yml",
+    "compose.yaml", "package.json", "pom.xml", "pyproject.toml", "setup.py", "src/Dockerfile",
+    "src/package.json", "tests/conftest.sh", "tox.ini", "CODEOWNERS", "docs/CodeOwners", "policy/data.json",
+    "src/.env", ".gitattributes", "SRC/a.py", "src.py", "docs/a.md/x", "README.md/x",
+]  # fmt: skip
+SECRET = [
+    ".env", "a/.env.local", "prod.env", ".envrc", "server.PEM", "secrets/a.py", "config/secrets.yml",
+    "db-credentials.json", "credentials", "passwords.txt", "api_keys.json", "gcp-service-account.json",
+    "terraform.tfstate", "terraform.tfstate.backup", "prod.tfvars", ".aws/config", ".docker/config.json",
+    ".pypirc", "id_dsa", "deploy/kubeconfig", ".git/config",
+]  # fmt: skip
+ORDINARY = [
+    ".gitignore", ".github/workflows/a.yml", "Makefile", "package.json", "src/env.ts", "src/password_reset.py",
+    "src/reset-password/index.ts", "docs/secrets-policy.md", "src/tokens.css", "src/keyboard.js",
+]  # fmt: skip
+
+
+def test_an_agent_changes_only_the_places_that_are_open():
+    assert {d["verdict"] for d in verdicts([change(path) for path in OPEN])} == {"allow"}
+    found = dict(zip(CLOSED, verdicts([change(path) for path in CLOSED]), strict=True))
+    assert [path for path, d in found.items() if d["reasons"] != ["path_is_protected"]] == []
+
+
+def test_one_closed_file_among_open_ones():
+    both = change("src/a.py")
+    both["args"]["files"].append({"path": "Makefile", "content": "x"})
+    assert verdicts([both])[0]["verdict"] == "deny"
+
+
+def test_a_file_whose_name_promises_a_secret_is_not_read():
+    found = dict(zip(SECRET, verdicts([read(path) for path in SECRET]), strict=True))
+    assert [path for path, d in found.items() if d["reasons"] != ["path_holds_secrets"]] == []
+    found = dict(zip(ORDINARY, verdicts([read(path) for path in ORDINARY]), strict=True))
+    assert [path for path, d in found.items() if d["verdict"] != "allow"] == []
 
 
 def without_one(value, trail=()):

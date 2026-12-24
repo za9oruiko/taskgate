@@ -122,7 +122,7 @@ def test_repeat_after_an_unnoticed_success(world, tool):
     """Gitea has done the work, the gateway does not know, and asks again."""
     agent = "support-agent" if tool == "issue_create" else ENGINEER
     args = {"repo": REPO, "title": "Once only"} | (
-        {"body": "Text"} if tool == "issue_create" else {"files": [{"path": "once.txt", "content": "x"}]}
+        {"body": "Text"} if tool == "issue_create" else {"files": [{"path": "docs/once.md", "content": "x"}]}
     )
     count = world.issues if tool == "issue_create" else world.changes
     first = world.call(world.task(agent), tool, agent, **args)["result"]

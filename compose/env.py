@@ -36,5 +36,5 @@ values = {name: secrets.token_hex(24) for name in NAMES}
 with os.fdopen(handle, "w") as file:
     file.writelines(f"{name}={value}\n" for name, value in values.items())
 print("Wrote .env. Sign in to the console with:")
-print(f"  olivia  {values['OLIVIA_PASSWORD']}  creates tasks")
-print(f"  adam    {values['ADAM_PASSWORD']}  approves")
+print(f"  olivia  {values['OLIVIA_PASSWORD']}  stops tasks and agents")
+print(f"  adam    {values['ADAM_PASSWORD']}  approves or rejects")

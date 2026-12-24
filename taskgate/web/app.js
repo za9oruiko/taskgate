@@ -131,7 +131,9 @@ async function start() {
     return;
   }
   $("who").replaceChildren(me.name, el("button", {
-    onclick: async () => { await ask("/logout", {}); location.reload(); },
+    onclick: async () => {
+      try { location.assign((await ask("/logout", {})).next); } catch { location.reload(); }
+    },
   }, "Sign out"));
   $("work").hidden = false;
   await refresh();

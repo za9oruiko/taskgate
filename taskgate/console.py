@@ -138,7 +138,8 @@ async def callback(request: Request, state: str = "", code: str = ""):
         answer = await http.post(f"{app.settings.keycloak_url}/protocol/openid-connect/token", data=form)
     if not answer.is_success:
         raise HTTPException(400, "sign_in_failed")
-    claims = await app.identity.claims(answer.json()["id_token"], "taskgate-console", kind="ID")
+    token = answer.json()["id_token"]
+    claims = await app.identity.claims(token, "taskgate-console", kind="ID")
     if claims is None or claims.get("nonce") != started["nonce"]:
         raise HTTPException(400, "sign_in_failed")
     known = sorted(roles(claims) & {"operator", "approver"})
@@ -146,8 +147,8 @@ async def callback(request: Request, state: str = "", code: str = ""):
     async with app.gate.pool.connection() as db:
         await db.execute("DELETE FROM sessions WHERE expires_at < now()")
         await db.execute(
-            "INSERT INTO sessions VALUES (%s, %s, %s, now() + interval '1 hour')",
-            (digest(session), claims["preferred_username"], known),
+            "INSERT INTO sessions VALUES (%s, %s, %s, now() + interval '1 hour', %s)",
+            (digest(session), claims["preferred_username"], known, token),
         )
     response = RedirectResponse("/", 303)
     cookie(request, response, SESSION, session, 3600)
@@ -157,11 +158,19 @@ async def callback(request: Request, state: str = "", code: str = ""):
 
 @router.post("/logout")
 async def logout(request: Request, _: Annotated[Person, Depends(person)]):
-    async with request.app.state.gate.pool.connection() as db:
-        await db.execute(
-            "DELETE FROM sessions WHERE id_hash = %s", (digest(request.cookies.get(SESSION, "")),)
+    """Ends the session here and says where the browser ends the one at Keycloak. Otherwise the next
+    person at this computer would be signed in under the same name, without a password."""
+    app = request.app.state
+    async with app.gate.pool.connection() as db:
+        ended = await one(
+            db,
+            "DELETE FROM sessions WHERE id_hash = %s RETURNING id_token",
+            digest(request.cookies.get(SESSION, "")),
         )
-    return {}
+    if ended is None:
+        raise HTTPException(401)
+    query = {"id_token_hint": ended["id_token"], "post_logout_redirect_uri": f"{app.settings.public_url}/"}
+    return {"next": f"{app.settings.issuer}/protocol/openid-connect/logout?{urlencode(query)}"}
 
 
 # ---- work ----
